@@ -267,6 +267,8 @@ def build_bulletin(*, root=ROOT, demo=False, now=None, fetcher=None, sealevel_fe
     report(f"Avvio elaborazione {provider if not demo else 'demo'}: {len(locations['locations'])} località.")
     bulletin = {'schema_version': 1, 'mode': 'demo' if demo else provider, 'generated_at': iso(now),
                 'processing_started_at': iso(now),
+                'display_from': iso(start),
+                'display_to': iso(start+timedelta(hours=locations['forecast_hours'])),
                 'ensemble_statistics': dict(STATISTICS_METADATA),
                 'wave_model': {'publication_hours_utc':[6,20],
                                'schedule_status':'nominal_expected',
@@ -305,8 +307,7 @@ def build_bulletin(*, root=ROOT, demo=False, now=None, fetcher=None, sealevel_fe
                                 'url':'https://meteocean.science/', 'attribution':'Dati di onda e storm surge forniti da MeteOcean – DICCA, Università di Genova. Marea astronomica NOAA STOFS-2D-Global.'},
                         wave_model={'publication_hours_utc':[publication.hour], 'publication_minute_utc':publication.minute,
                                     'schedule_status':settings['publication_schedule_status']},
-                        water_level={'mode':'noaa_tide_meteocean_surge', 'description':'Marea NOAA + surge MeteOcean; riferimento medio del modello, raccordo locale provvisorio.'},
-                        display_from=iso(start), display_to=iso(start+timedelta(hours=locations['forecast_hours'])))
+                        water_level={'mode':'noaa_tide_meteocean_surge', 'description':'Marea NOAA + surge MeteOcean; riferimento medio del modello, raccordo locale provvisorio.'})
     csvs = {}
     for slug, location in locations['locations'].items():
         if provider == 'meteocean' and not demo:

@@ -42,6 +42,12 @@ def finite(value):
 
 def prepare_deliveries(bulletin,data_dir,*,now):
     """Validate every selected sector before any message is sent."""
+    if not isinstance(bulletin,dict):
+        raise ValueError('Formato del bollettino non valido: serve un oggetto JSON.')
+    required=('generated_at','display_from','display_to','display_hours')
+    missing=[key for key in required if bulletin.get(key) is None]
+    if missing:
+        raise ValueError('Bollettino incompleto: mancano '+', '.join(missing)+'. Rigenerare il bollettino e le infografiche con una nuova esecuzione completa della Action.')
     if bulletin.get('mode') not in ('meteocean','copernicus'):
         raise ValueError('Telegram accetta soltanto elaborazioni reali; demo esclusa.')
     generated=parse_time(bulletin['generated_at']);start=parse_time(bulletin['display_from']);end=parse_time(bulletin['display_to'])
@@ -63,6 +69,9 @@ def prepare_deliveries(bulletin,data_dir,*,now):
         expected=rf'data/social/{LOCATION}--{sector}-\d{{8}}T\d{{6}}Z\.png'
         if card.get('status')!='available' or card.get('width')!=1080 or card.get('height')!=1350 or card.get('generated_at')!=bulletin['generated_at'] or not re.fullmatch(expected,str(card.get('url',''))):
             raise ValueError('Infografica assente o non coerente con questa elaborazione.')
+        missing=[key for key in ('period_from','period_to') if card.get(key) is None]
+        if missing:
+            raise ValueError(f'Metadati dell’infografica incompleti per il settore {sector}: mancano '+', '.join(missing)+'. Rigenerare il bollettino completo.')
         if parse_time(card['period_from'])!=start or parse_time(card['period_to'])!=end:
             raise ValueError('Il periodo dell’infografica non coincide con il bollettino.')
         image=(data_dir/card['url'].removeprefix('data/')).resolve()
