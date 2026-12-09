@@ -2,12 +2,18 @@
 """Run from any working directory; credentials are read only from the environment."""
 import argparse
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from forecast_service.pipeline import build_bulletin, write_bulletin
+
+
+def report_progress(message):
+    stamp = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+    print(f'{stamp} - {message}', flush=True)
 
 
 def main():
@@ -19,11 +25,11 @@ def main():
     args = parser.parse_args()
     if args.fallback_from and (args.demo or args.provider != 'copernicus'):
         parser.error('--fallback-from richiede --provider copernicus e dati reali.')
-    bulletin, csvs = build_bulletin(demo=args.demo, provider=args.provider)
+    bulletin, csvs = build_bulletin(demo=args.demo, provider=args.provider, progress=report_progress)
     if args.fallback_from:
         bulletin['provider_fallback'] = dict(from_provider=args.fallback_from, to_provider='copernicus',
             reason_code='primary_acquisition_failed', applied_at=bulletin['generated_at'])
-    write_bulletin(bulletin, csvs, args.output)
+    write_bulletin(bulletin, csvs, args.output, progress=report_progress)
     print(f"Bollettino {bulletin['mode']}: {len(bulletin['locations'])} località, generato {bulletin['generated_at']}")
 
 

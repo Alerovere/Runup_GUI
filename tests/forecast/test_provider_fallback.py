@@ -40,16 +40,16 @@ with log.open('a') as f:f.write(json.dumps(dict(provider=provider,args=args))+'\
 out.mkdir(exist_ok=True)
 if provider=='meteocean':
  (out/'surge-native.csv').write_text('partial meteorological surge')
- if attempt<=int(os.environ.get('FAIL_METEOCEAN','0')):sys.exit(1)
+ if attempt<=int(os.environ.get('FAIL_METEOCEAN','0')):sys.exit(int(os.environ.get('FAILURE_CODE','1')))
 elif os.environ.get('FAIL_COPERNICUS')=='true':
- (out/'incomplete.csv').write_text('partial Copernicus data');sys.exit(1)
+ (out/'incomplete.csv').write_text('partial Copernicus data');sys.exit(int(os.environ.get('FAILURE_CODE','1')))
 (out/'forecast.json').write_text(json.dumps(dict(mode=provider)))
 (out/'calculations.csv').write_text('data_mode\n'+provider+'\n')
 '''
 
 
 class WorkflowFallbackTests(unittest.TestCase):
-    def run_acquisition(self, folder, primary='meteocean', failures=0, cop_failure=False):
+    def run_acquisition(self, folder, primary='meteocean', failures=0, cop_failure=False, failure_code=1):
         root = Path(folder)
         (root/'_site').mkdir()
         (root/'runner').mkdir()
@@ -62,7 +62,7 @@ class WorkflowFallbackTests(unittest.TestCase):
         env = dict(os.environ, PATH=str(binaries)+os.pathsep+os.environ.get('PATH',''),
                    FORECAST_PROVIDER=primary, RUNNER_TEMP=str(root/'runner'),
                    GITHUB_STEP_SUMMARY=str(root/'summary'), CALL_LOG=str(root/'calls'),
-                   FAIL_METEOCEAN=str(failures), FAIL_COPERNICUS=str(cop_failure).lower())
+                   FAIL_METEOCEAN=str(failures), FAIL_COPERNICUS=str(cop_failure).lower(), FAILURE_CODE=str(failure_code))
         def execute(identifier):
             return subprocess.run(['/bin/bash','-e','-c',step(identifier)[1]], cwd=root,
                                   env=env, capture_output=True, text=True, timeout=10)
@@ -103,6 +103,22 @@ class WorkflowFallbackTests(unittest.TestCase):
             self.assertEqual([r['provider'] for r in calls], ['meteocean']*3+['copernicus']*2)
             self.assertFalse((root/'_site/data').exists())
 
+    def test_timeouts_are_reported_explicitly_and_never_publish_partial_data(self):
+        for code in (124,137):
+            with self.subTest(code=code), tempfile.TemporaryDirectory() as folder:
+                root, result, calls = self.run_acquisition(folder, failures=3, cop_failure=True, failure_code=code)
+                self.assertNotEqual(result.returncode,0)
+                self.assertEqual(len(calls),5)
+                self.assertIn('interrotto per timeout dopo 600 secondi',result.stdout)
+                self.assertIn(f'codice {code}',result.stdout)
+                self.assertFalse((root/'_site/data').exists())
+
+    def test_real_errors_remain_distinct_from_timeouts(self):
+        with tempfile.TemporaryDirectory() as folder:
+            _, result, _ = self.run_acquisition(folder, failures=3,cop_failure=True)
+            self.assertIn('fallito (codice 1)',result.stdout)
+            self.assertNotIn('interrotto per timeout',result.stdout)
+
     def test_explicit_copernicus_failure_does_not_switch_back_to_meteocean(self):
         with tempfile.TemporaryDirectory() as folder:
             root, result, calls = self.run_acquisition(folder, primary='copernicus', cop_failure=True)
@@ -119,7 +135,7 @@ class WorkflowFallbackTests(unittest.TestCase):
         self.assertIn("env.FORECAST_PROVIDER == 'meteocean'", fallback)
         self.assertNotIn('.conclusion', fallback)
         self.assertIn('timeout --kill-after=15s 240s', script)
-        self.assertIn('timeout --kill-after=15s 300s', fallback_script)
+        self.assertIn('timeout --kill-after=15s 600s', fallback_script)
         self.assertLess(WORKFLOW.index('run: test -s _site/data/forecast.json'),
                         WORKFLOW.index('uses: actions/upload-pages-artifact'))
         self.assertIn("cron: '40 6 * * *'", WORKFLOW)

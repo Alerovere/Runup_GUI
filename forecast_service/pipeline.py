@@ -251,9 +251,10 @@ def demonstration_waves(location, start, hours):
     return waves, {'dataset_id': None, 'description': 'Onde sintetiche per verificare il portale; non sono previsioni.'}
 
 
-def build_bulletin(*, root=ROOT, demo=False, now=None, fetcher=None, sealevel_fetcher=None, provider=None, tide_fetcher=None):
+def build_bulletin(*, root=ROOT, demo=False, now=None, fetcher=None, sealevel_fetcher=None, provider=None, tide_fetcher=None, progress=None):
     from forecast_service.sealevel import align_sealevel, fetch_sealevel, demonstration_sealevel
     from forecast_service.climate import load_climate, compare_waves
+    report = progress or (lambda message: None)
     locations, impacts = load_configuration(root)
     if not demo and models is None:
         raise RuntimeError('py-wave-runup non disponibile: pubblicazione reale interrotta, senza fallback silenzioso.')
@@ -263,6 +264,7 @@ def build_bulletin(*, root=ROOT, demo=False, now=None, fetcher=None, sealevel_fe
     if provider not in ('copernicus', 'meteocean'):
         raise ValueError('Fornitore della previsione non supportato.')
     start = now.replace(minute=0, second=0, microsecond=0)
+    report(f"Avvio elaborazione {provider if not demo else 'demo'}: {len(locations['locations'])} località.")
     bulletin = {'schema_version': 1, 'mode': 'demo' if demo else provider, 'generated_at': iso(now),
                 'processing_started_at': iso(now),
                 'ensemble_statistics': dict(STATISTICS_METADATA),
@@ -292,10 +294,12 @@ def build_bulletin(*, root=ROOT, demo=False, now=None, fetcher=None, sealevel_fe
             point = grid['locations'][slug]
             if any(abs(location['wave_point'][key]-point['requested_'+key])>1e-8 for key in ('latitude','longitude')):
                 raise ValueError('Punto della località cambiato: ripetere il setup NOAA.')
+            report(f'{slug}: download onde e surge MeteOcean.')
             prepared[slug] = fetch_meteocean(settings, slug, start, locations['download_hours'], locations['forecast_hours'])
         if len({meta.get('coverage_start') for _,meta in prepared.values()}) > 1:
             raise ValueError('Flussi MeteOcean di giornate diverse: aggiornamento incompleto fra località.')
         common_hours = min(len(waves) for waves,_ in prepared.values())
+        report('Download marea NOAA per tutte le località.')
         tides, tide_meta = (tide_fetcher or fetch_tides)(grid, start, common_hours, now=now)
         bulletin.update(source={'provider':'meteocean', 'name':'MeteOcean – Università di Genova',
                                 'url':'https://meteocean.science/', 'attribution':'Dati di onda e storm surge forniti da MeteOcean – DICCA, Università di Genova. Marea astronomica NOAA STOFS-2D-Global.'},
@@ -330,21 +334,26 @@ def build_bulletin(*, root=ROOT, demo=False, now=None, fetcher=None, sealevel_fe
         else:
             if (location.get('sea_level_reference') or {}).get('data_mode')=='demo':
                 raise ValueError('Riferimento SSH dimostrativo: pubblicazione reale interrotta.')
+            report(f'{slug}: download onde Copernicus.')
             waves, metadata = (fetcher or fetch_copernicus)(location, locations['dataset_id'], start, locations['download_hours'])
+            report(f'{slug}: onde Copernicus disponibili ({len(waves)} campioni).')
         if provider == 'meteocean' and not demo:
             pass
         elif locations['water_level']['mode'] == 'copernicus_ssh':
             if demo:
                 levels, reference, level_meta = demonstration_sealevel(location, waves)
             else:
+                report(f'{slug}: download livello marino Copernicus e verifica del riferimento verticale.')
                 levels, reference, level_meta = (sealevel_fetcher or fetch_sealevel)(location, locations['water_level'], start, locations['download_hours'])
             waves = align_sealevel(waves, levels, reference, location.get('datum_offset_m', 0))
+            report(f'{slug}: livello marino allineato alle onde.')
         else:
             level_meta = {'mode':'constant_msl', 'offset_m':locations['water_level']['offset_m']}
         climate = load_climate(root, location['climatology_file']) if location.get('climatology_file') else None
         waves, climate_summary = compare_waves(waves, climate)
         thresholds = impacts['locations'][slug]['thresholds']
         season = location.get('summer_season', impacts['summer_season'])
+        report(f'{slug}: calcolo runup e TWL della località.')
         hourly, detail = summarize_records(waves, location, thresholds, season, locations['water_level'].get('offset_m', 0))
         valid_models = [name for name in MODEL_ORDER if any(row['model'] == name for row in detail)]
         bulletin['locations'][slug] = dict(location, thresholds=thresholds, hourly=hourly, source=metadata,
@@ -365,6 +374,7 @@ def build_bulletin(*, root=ROOT, demo=False, now=None, fetcher=None, sealevel_fe
             bulletin['locations'][slug]['sectors'] = {}
         for sector_id, sector in sectors.items():
             sector_season = sector.get('summer_season', season)
+            report(f'{slug}/{sector_id}: calcolo runup e TWL del settore costiero.')
             sector_hourly, sector_detail = summarize_records(waves, sector, sector['thresholds'], sector_season, locations['water_level'].get('offset_m', 0))
             sector_models = [name for name in MODEL_ORDER if any(row['model'] == name for row in sector_detail)]
             sector_csv = f'{slug}--{sector_id}.csv'
@@ -398,16 +408,21 @@ def public_csv(rows, *, labels=None):
     return output.getvalue()
 
 
-def write_bulletin(bulletin, csvs, output, *, root=ROOT):
+def write_bulletin(bulletin, csvs, output, *, root=ROOT, progress=None):
     """Caller builds in an unpublished directory; deployment is one complete artifact."""
+    report = progress or (lambda message: None)
+    report('Scrittura dei CSV di dettaglio.')
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
     for filename, contents in csvs.items():
         (output / filename).write_text(contents, encoding='utf-8')
     from forecast_service.inundation import write_maps
+    report('Generazione delle mappe di estensione potenziale.')
     write_maps(bulletin, output, root)
     from forecast_service.infographic import write_cards
+    report('Generazione delle infografiche PNG.')
     write_cards(bulletin, output, root)
     temp = output / 'forecast.json.tmp'
     temp.write_text(json.dumps(bulletin, ensure_ascii=False, allow_nan=False, separators=(',', ':')) + '\n', encoding='utf-8')
     temp.replace(output / 'forecast.json')
+    report('Bollettino completo e pronto per la pubblicazione.')

@@ -180,10 +180,14 @@ Le nuove elaborazioni includono l’avvertenza nelle PNG (anche nei metadati) e 
 
 ## Fallback automatico MeteOcean → Copernicus
 
-Il cron resta alle 06:40 UTC. Il primo step prova MeteOcean tre volte (un minuto tra i tentativi), con un limite di quattro minuti per tentativo. Dopo un fallimento, compreso il timeout del processo, lo step `copernicus_fallback` prova Copernicus due volte, al massimo cinque minuti per tentativo. Il job ha un limite complessivo di 35 minuti. La cancellazione manuale del workflow non attiva il ripristino. La selezione esplicita di Copernicus non tenta MeteOcean; la demo non usa fallback.
+Il cron resta alle 06:40 UTC. Il primo step prova MeteOcean tre volte (un minuto tra i tentativi), con un limite di quattro minuti per tentativo. Dopo un fallimento, compreso il timeout del processo, lo step `copernicus_fallback` prova Copernicus due volte, al massimo dieci minuti per tentativo. Il job ha un limite complessivo di 45 minuti. La cancellazione manuale del workflow non attiva il ripristino. La selezione esplicita di Copernicus non tenta MeteOcean; la demo non usa fallback.
 
 Il fallback ricalcola tutte le località e i settori con le stesse formule, pendenze e soglie già configurate. Usa il livello marino Copernicus con il suo riferimento, senza aggiungere marea NOAA o surge MeteOcean. L’alternativa ha quindi caratteristiche e riferimento verticale diversi, dichiarati nei metadati: non è una sostituzione numericamente equivalente.
 
 Il JSON registra `mode=copernicus` e `provider_fallback`; il sito mostra il cambio fonte anche fuori dal pannello apribile. PNG e Telegram indicano Copernicus e i CSV mantengono `data_mode=copernicus`. Il riepilogo della Action registra il fornitore usato. Il giorno successivo il workflow torna a provare prima MeteOcean, salvo `FORECAST_PROVIDER=copernicus`.
 
 Non sono richiesti nuovi secrets oltre a `COPERNICUSMARINE_USERNAME` e `COPERNICUSMARINE_PASSWORD`; non inserirne i valori nei file. Per una verifica del comportamento senza scaricare dati né inviare Telegram: `python -B -m unittest discover -s tests/forecast -p 'test_provider_fallback.py' -v`.
+
+Il fallback Copernicus dispone di 600 secondi per tentativo e di 22 minuti complessivi, inclusa l’attesa fra i due tentativi. I messaggi della Action distinguono i timeout (codice 124, oppure 137 se il processo deve essere terminato forzatamente) dagli altri errori. Il comando usa output Python non bufferizzato e mostra località/fase in corso: onde, livello marino, calcoli, mappe e PNG. Il limite complessivo di 45 minuti comprende anche MeteOcean, installazione, verifiche e preparazione degli artifact.
+
+L’avviso di ritiro del dataset SSH `202511` al 12 gennaio 2027 non viene trattato come un errore e non viene nascosto. Per Borghetto la versione è collegata al riferimento storico SSH salvato: non si forza una versione nuova senza ricalcolare e verificare quel riferimento.
