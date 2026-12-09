@@ -74,9 +74,12 @@ def prepare_deliveries(bulletin,data_dir,*,now):
         def local(value):return parse_time(value).astimezone(ZoneInfo('Europe/Rome')).strftime('%d/%m/%Y %H:%M %Z')
         name=str(unit.get('name',sector))[:160]
         summary=bulletin_summary(unit,rows)
+        source=('Dati: MeteOcean + marea NOAA.' if bulletin['mode']=='meteocean' else
+                'Dati: Copernicus Marine (fonte alternativa a MeteOcean).' if bulletin.get('provider_fallback') else
+                'Dati: Copernicus Marine.')
         caption=(f'🌊 Borghetto Santo Spirito — elaborazione di ricerca giornaliera\n📍 {name}\n\n'
                  +'\n'.join(summary_lines(summary))+ '\nStime dei modelli × pendenze, non probabilità di allagamento.\n\n'
-                 +f'Elaborazione: {local(generated)}\nPeriodo: {local(start)} → {local(end)}\n\n⚠️ {WARNING}')
+                 +source+'\n'+f'Elaborazione: {local(generated)}\nPeriodo: {local(start)} → {local(end)}\n\n⚠️ {WARNING}')
         if len(caption)>1024:raise ValueError('Didascalia troppo lunga.')
         url=PUBLIC_URL+'?localita='+LOCATION+('&settore='+sector if sector!='whole' else '')
         buttons={'inline_keyboard':[[{'text':'Apri l’ultima elaborazione','url':url}],

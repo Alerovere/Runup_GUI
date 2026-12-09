@@ -14,9 +14,15 @@ def main():
     parser = argparse.ArgumentParser(description='Genera il bollettino del portale locale.')
     parser.add_argument('--demo', action='store_true', help='Usa onde sintetiche, sempre etichettate come dimostrative.')
     parser.add_argument('--provider', choices=['meteocean','copernicus'], help='Fornitore reale; Copernicus rimane riattivabile.')
+    parser.add_argument('--fallback-from', choices=['meteocean'], help='Registra il passaggio automatico da MeteOcean a Copernicus.')
     parser.add_argument('--output', type=Path, default=ROOT / 'forecast_site/data')
     args = parser.parse_args()
+    if args.fallback_from and (args.demo or args.provider != 'copernicus'):
+        parser.error('--fallback-from richiede --provider copernicus e dati reali.')
     bulletin, csvs = build_bulletin(demo=args.demo, provider=args.provider)
+    if args.fallback_from:
+        bulletin['provider_fallback'] = dict(from_provider=args.fallback_from, to_provider='copernicus',
+            reason_code='primary_acquisition_failed', applied_at=bulletin['generated_at'])
     write_bulletin(bulletin, csvs, args.output)
     print(f"Bollettino {bulletin['mode']}: {len(bulletin['locations'])} località, generato {bulletin['generated_at']}")
 

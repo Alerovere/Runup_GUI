@@ -110,6 +110,11 @@ function noticeWaveSource(location=null) {
   return reference.length===sources.length && reference.length?{kind:'mixed'}:{kind:'unknown'};
 }
 
+function providerFallbackNotice() {
+  return bulletin.mode==='copernicus' && bulletin.provider_fallback?.from_provider==='meteocean'
+    ? 'MeteOcean non disponibile: questa elaborazione usa onde e livello marino Copernicus Marine.' : '';
+}
+
 function setNotice(extra='',location=null,now=Date.now()) {
   if(typeof readerSetNotice==='function')return readerSetNotice(extra,location,now);
   const demo = bulletin.mode === 'demo';
@@ -127,7 +132,7 @@ function setNotice(extra='',location=null,now=Date.now()) {
   }
   const message=demo?`<strong>Modalità dimostrativa.</strong> Elaborazione del ${esc(noticeDate(bulletin.generated_at))}. Onde e livello del mare sintetici.`:`Elaborazione del <strong>${esc(noticeDate(bulletin.generated_at))}</strong>. ${sourceSummary}.${updateText}`;
   const staleAfter=Number.isFinite(bulletin.stale_after_hours)?bulletin.stale_after_hours:18;
-  $('notice').innerHTML = message + (age > staleAfter ? ` <strong>Aggiornamento in ritardo: il bollettino ha più di ${staleAfter} ore.</strong>` : '') + (extra ? ' '+esc(extra) : '');
+  $('notice').innerHTML = message + (age > staleAfter ? ` <strong>Aggiornamento in ritardo: il bollettino ha più di ${staleAfter} ore.</strong>` : '') + (extra ? ' '+esc(extra) : '') + (providerFallbackNotice()?`<p class="coverage-note">${esc(providerFallbackNotice())}</p>`:'');
 }
 
 function locationCards() {

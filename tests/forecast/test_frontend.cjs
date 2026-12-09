@@ -701,3 +701,15 @@ test('Il download social usa solo il settore e l’elaborazione correnti, con fo
   }
   call('renderSocialDownload({})');assert.equal(nodes['social-download'].hidden,true);assert.match(nodes['social-status'].textContent,/non disponibile/);
 });
+
+
+test('Il cambio automatico di fonte è visibile e non si applica a demo o Copernicus manuale',()=>{
+  call("bulletin={mode:'copernicus',generated_at:'2026-12-09T07:00Z',provider_fallback:{from_provider:'meteocean',to_provider:'copernicus'},locations:{}}");
+  assert.match(call('providerFallbackNotice()'),/MeteOcean non disponibile.*onde e livello marino Copernicus/);
+  call('originalLookup=document.getElementById;fallbackNode={};document.getElementById=()=>fallbackNode;setNotice("",null,Date.parse("2026-12-09T07:10Z"))');
+  assert.match(call('fallbackNode.innerHTML'),/MeteOcean non disponibile/);
+  call('document.getElementById=originalLookup');
+  call("bulletin.mode='demo'");assert.equal(call('providerFallbackNotice()'),'');
+  call("bulletin.mode='meteocean'");assert.equal(call('providerFallbackNotice()'),'');
+  call("bulletin={mode:'copernicus'}");assert.equal(call('providerFallbackNotice()'),'');
+});

@@ -31,6 +31,7 @@ function readerSetNotice(extra='',location=null,now=Date.now()){
   const source=noticeWaveSource(location),next=bulletin.mode==='meteocean'?nextSiteAcquisition(now):nextWavePublication(now);
   const provider=demo?'Dati sintetici.':bulletin.mode==='meteocean'?'Onde e sovralzo meteorologico MeteOcean – UniGE; marea astronomica NOAA.':source.kind==='cycle'?'Corsa del modello Copernicus del '+noticeDate(source.time)+'.':'Copernicus Marine; corsa del modello non disponibile o diversa fra località.';
   node.innerHTML=`<div><strong>${stale||expired?'◷':'•'} ${esc(state)}</strong><span> · Bollettino del ${esc(noticeDate(bulletin.generated_at))}</span></div><details><summary>Informazioni sui dati</summary><p>${esc(provider)} ${next?esc((bulletin.mode==='meteocean'?'Prossima acquisizione prevista: ':'Prossima uscita prevista: ')+noticeDate(next)+', ora italiana.'):''}</p>${extra?`<p>${esc(extra)}</p>`:''}<a href="metodo.html">Fonti e limiti ↗</a></details>${expired?'<p>Le stime ancora future non sono disponibili. Attendere un nuovo bollettino.</p>':stale?'<p>Consulta la data dell’elaborazione: l’aggiornamento atteso non è ancora disponibile.</p>':''}`;
+  if(providerFallbackNotice())node.innerHTML+=`<p class="coverage-note">${esc(providerFallbackNotice())}</p>`;
   if(extra&&!expired)node.innerHTML+=`<p class="coverage-note">${esc(extra)}</p>`;
 }
 function readerRenderLocations(){

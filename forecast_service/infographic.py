@@ -324,8 +324,11 @@ def render_card(bulletin,parent,unit,output,*,slug,unit_id):
     c.text(DISCLAIMER_URL.removeprefix('https://'),318,1255,17,True,width=714)
     c.text(EU_DISCLAIMER,318,1288,11,width=714,lines=3,color=MUTED)
     if bulletin['mode']=='demo':c.text('DATI DIMOSTRATIVI',330,39,17,True,color='#9c5024')
+    elif bulletin['mode']=='copernicus' and bulletin.get('provider_fallback'):
+        c.text('Fonte alternativa: Copernicus',330,39,15,True,width=400,color=MUTED)
     info=dict(schema_version=4,slug=slug,unit_id=unit_id,generated_at=bulletin['generated_at'],
               period_from=data['period_from'],period_to=data['period_to'],hours=data['hours'],
+              data_provider=bulletin['mode'],provider_fallback=bulletin.get('provider_fallback'),
               content='wave_beach_profile_forecast',map_statistic=None,
               charts=dict(layout='side_by_side',interpolation='pchip_display_only',wave_fields=['hs_m','tp_s','direction_deg'],
                   direction_interpolation='none',direction_convention='nautical_from_north_clockwise',

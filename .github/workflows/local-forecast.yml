@@ -26,7 +26,9 @@ jobs:
     permissions:
       contents: read
       pages: read
-    timeout-minutes: 25
+    timeout-minutes: 35
+    env:
+      FORECAST_PROVIDER: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || vars.FORECAST_PROVIDER || 'meteocean' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -50,20 +52,52 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && inputs.mode == 'demo'
         run: python -B scripts/update_forecasts.py --demo --output _site/data
       - name: Scarica i dati e calcola le previsioni
+        id: primary_forecast
         if: github.event_name != 'workflow_dispatch' || inputs.mode != 'demo'
+        continue-on-error: ${{ env.FORECAST_PROVIDER == 'meteocean' }}
+        timeout-minutes: 15
         env:
-          FORECAST_PROVIDER: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || vars.FORECAST_PROVIDER || 'meteocean' }}
           COPERNICUSMARINE_USERNAME: ${{ secrets.COPERNICUSMARINE_USERNAME }}
           COPERNICUSMARINE_PASSWORD: ${{ secrets.COPERNICUSMARINE_PASSWORD }}
         run: |
           for attempt in 1 2 3; do
-            if python -B scripts/update_forecasts.py --provider "$FORECAST_PROVIDER" --output _site/data; then
+            data_dir="$(mktemp -d "$RUNNER_TEMP/forecast-primary.XXXXXX")"
+            if timeout --kill-after=15s 240s python -B scripts/update_forecasts.py --provider "$FORECAST_PROVIDER" --output "$data_dir"; then
+              test ! -e _site/data
+              mv "$data_dir" _site/data
+              echo "Fonte usata: $FORECAST_PROVIDER" >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
             if [ "$attempt" -lt 3 ]; then sleep 60; fi
           done
-          echo 'Aggiornamento fallito: il sito già pubblicato rimane invariato.'
+          echo 'Acquisizione principale fallita dopo tre tentativi.'
           exit 1
+      - name: Ripristina la previsione con Copernicus
+        id: copernicus_fallback
+        if: >-
+          !cancelled() && steps.primary_forecast.outcome == 'failure' &&
+          env.FORECAST_PROVIDER == 'meteocean'
+        timeout-minutes: 12
+        env:
+          COPERNICUSMARINE_USERNAME: ${{ secrets.COPERNICUSMARINE_USERNAME }}
+          COPERNICUSMARINE_PASSWORD: ${{ secrets.COPERNICUSMARINE_PASSWORD }}
+        run: |
+          echo '::warning::MeteOcean non disponibile: provo onde e livello marino Copernicus Marine.'
+          for attempt in 1 2; do
+            data_dir="$(mktemp -d "$RUNNER_TEMP/forecast-copernicus.XXXXXX")"
+            if timeout --kill-after=15s 300s python -B scripts/update_forecasts.py --provider copernicus --fallback-from meteocean --output "$data_dir"; then
+              test ! -e _site/data
+              mv "$data_dir" _site/data
+              echo 'Fonte usata: Copernicus Marine, in sostituzione di MeteOcean.' >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            if [ "$attempt" -lt 2 ]; then sleep 60; fi
+          done
+          echo '::error::Anche Copernicus non disponibile: il sito già pubblicato rimane invariato.'
+          exit 1
+      - name: Verifica il bollettino prima della pubblicazione
+        if: github.event_name != 'workflow_dispatch' || inputs.mode != 'demo'
+        run: test -s _site/data/forecast.json
       - name: Conserva i GeoJSON e KMZ di questa elaborazione
         uses: actions/upload-artifact@v4
         with:
