@@ -1,6 +1,6 @@
 # Portale delle previsioni locali
 
-Sito autonomo in italiano per Venezia e Borghetto Santo Spirito, ospitabile su GitHub Pages nella stessa repository dell’app Streamlit. Il portale legge un bollettino JSON precalcolato. L’app esistente continua a usare `app.py` e `pages/`.
+Sito autonomo in italiano per Venezia e Borghetto Santo Spirito, ospitabile su GitHub Pages nella stessa repository dell’app Streamlit. Il portale legge un bollettino JSON precalcolato. L’app Streamlit originaria è spostata in `new_streamlit/`, con il proprio `app.py`, `pages/` e `requirements.txt`; il portale non dipende da questa cartella.
 
 ## Assunzioni della prima versione
 
@@ -37,7 +37,7 @@ Il file demo incluso è solo un esempio generato durante lo sviluppo: rigenerarl
 
 ## Setup su GitHub
 
-1. Pubblicare i nuovi file nella stessa repository, dopo revisione e unione nel ramo predefinito. L’app Streamlit conserva il proprio avvio. Le aggiunte non cambiano le dipendenze del suo `requirements.txt`.
+1. Pubblicare i nuovi file nella stessa repository, dopo revisione e unione nel ramo predefinito. L’app Streamlit originaria è spostata in `new_streamlit/`; le dipendenze del portale restano in `forecast_service/requirements.txt`.
 2. In **Settings → Pages → Build and deployment → Source**, scegliere **GitHub Actions**. Non occorre scegliere una cartella o creare un ramo dati. Il workflow pubblica solo `_site`, contenente HTML, CSS, JavaScript, JSON e CSV.
 3. In **Settings → Secrets and variables → Actions → Secrets**, creare `COPERNICUSMARINE_USERNAME` e `COPERNICUSMARINE_PASSWORD`. Servono per il fallback automatico a Copernicus e per selezionarlo manualmente; MeteOcean e NOAA non richiedono account o token. I secrets Streamlit non vengono copiati in GitHub.
 4. In **Actions → Previsioni locali → Run workflow**, scegliere `demo` per una prima verifica della pubblicazione e aprire l’URL dell’ambiente `github-pages`. Il workflow deve essere nel ramo predefinito per mostrare il pulsante. La modalità `demo` pubblica il sito dimostrativo e sostituisce il precedente portale Pages, se esistente: usarla solo per il setup.

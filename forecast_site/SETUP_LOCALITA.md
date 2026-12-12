@@ -22,7 +22,7 @@ Dalla radice della repository, nell’ambiente Python del portale:
 python -m pip install -r forecast_service/setup-requirements.txt
 ```
 
-Le dipendenze aggiuntive CDS e NetCDF servono al setup storico, senza cambiare `requirements.txt` dell’app Streamlit.
+Le dipendenze aggiuntive CDS e NetCDF servono al setup storico, senza cambiare `new_streamlit/requirements.txt` della nuova app Streamlit.
 
 ## Una nuova località
 

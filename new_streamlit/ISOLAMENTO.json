@@ -1,0 +1,128 @@
+{
+  "schema_version": 1,
+  "purpose": "App Streamlit originaria spostata in una cartella autonoma per proseguirne lo sviluppo.",
+  "runtime_entrypoint": "new_streamlit/app.py",
+  "dependency_file": "new_streamlit/requirements.txt",
+  "shared_original_to_keep": "src/runup_models.py",
+  "copied_scientific_snapshot": {
+    "path": "new_streamlit/src/runup_models.py",
+    "sha256": "bbb8efc10cce039e64e26bca4ec3d408cec44cae060594a42a21af56972a4663"
+  },
+  "relocated_files": [
+    {
+      "original": ".devcontainer/devcontainer.json",
+      "archive": "new_streamlit/.devcontainer/devcontainer.json",
+      "sha256": "c4e050630976d023f100cf41da7cf96219ea35ea33920f076a69572f77e6cb02"
+    },
+    {
+      "original": "app.py",
+      "archive": "new_streamlit/app.py",
+      "sha256": "576e93d4bc3b7590464a2e0ddba70a87518d6dfa25b4f34fa92f2db034eb63fd"
+    },
+    {
+      "original": "old_versions/app.py",
+      "archive": "new_streamlit/old_versions/app.py",
+      "sha256": "cdbb47e75274cb4ad117197379b94cf12e07e537b06596c25fec138b218624bf"
+    },
+    {
+      "original": "old_versions/app_v0.py",
+      "archive": "new_streamlit/old_versions/app_v0.py",
+      "sha256": "d130ccb0a3c2cc3b29e860f52133895780f196c2bdb46ffe9fe56e0db45950e2"
+    },
+    {
+      "original": "old_versions/cavallino",
+      "archive": "new_streamlit/old_versions/cavallino",
+      "sha256": "fbd022d55b26194f7b5bcc3667ac0185ef214da66a911a425fb4a10687df4465"
+    },
+    {
+      "original": "old_versions/cavallino.csv",
+      "archive": "new_streamlit/old_versions/cavallino.csv",
+      "sha256": "fbd022d55b26194f7b5bcc3667ac0185ef214da66a911a425fb4a10687df4465"
+    },
+    {
+      "original": "old_versions/profile.csv",
+      "archive": "new_streamlit/old_versions/profile.csv",
+      "sha256": "42790a9e3a6fbc77558f227f20a31a0d7cd9557697730d407c4d2fb52d05622f"
+    },
+    {
+      "original": "old_versions/profiledune.csv",
+      "archive": "new_streamlit/old_versions/profiledune.csv",
+      "sha256": "9d3e53421efc20f330e4d8c5dfe144319dce922b6568d4dea05b33b9da62b16e"
+    },
+    {
+      "original": "old_versions/requirements.txt",
+      "archive": "new_streamlit/old_versions/requirements.txt",
+      "sha256": "ccb67b7fe26d36d711fc1f5aac851883779c665fc41e906f54d7336f0d27473c"
+    },
+    {
+      "original": "pages/1_Manual_Calculator.py",
+      "archive": "new_streamlit/pages/1_Manual_Calculator.py",
+      "sha256": "4a4e73ca852754f7dafafeabf5dd48c3dfc5190a5e59bcb67b8583fdc0ef90b5"
+    },
+    {
+      "original": "pages/2_Wave_Explorer.py",
+      "archive": "new_streamlit/pages/2_Wave_Explorer.py",
+      "sha256": "a7b98841f724c0d4bd87f44a7eaacf516c25fab8c52177be76001f018c53fa43"
+    },
+    {
+      "original": "pages/3_Runup_Forecast.py",
+      "archive": "new_streamlit/pages/3_Runup_Forecast.py",
+      "sha256": "49eaa94bf9ab9c5d666ac875d62495fb2d20f8bad3f4f98c7fb5cada35b9db95"
+    },
+    {
+      "original": "requirements.txt",
+      "archive": "new_streamlit/requirements.txt",
+      "sha256": "b84426e0c36eafdb1967efb90266b0ceb0c6dd40a475ccc1991c7d7d36f2fb31"
+    },
+    {
+      "original": "src/copernicus_io.py",
+      "archive": "new_streamlit/src/copernicus_io.py",
+      "sha256": "33566426c0f160ec478e5ee1b11acb0723602f4ec4616260ed93a9b3e4f99081"
+    },
+    {
+      "original": "src/copernicus_sealevel.py",
+      "archive": "new_streamlit/src/copernicus_sealevel.py",
+      "sha256": "899bdbabba579e50ff2f4d3863cdfcbad5bd4800dbdbc6d4697f49c0544fc476"
+    },
+    {
+      "original": "src/copernicus_wave_climate.py",
+      "archive": "new_streamlit/src/copernicus_wave_climate.py",
+      "sha256": "d4709f522e32046e2863951427152aaf349711852a98803971351d5fd241d271"
+    },
+    {
+      "original": "src/extremes.py",
+      "archive": "new_streamlit/src/extremes.py",
+      "sha256": "896cad611226d0193bcb31286eed1a01edac6234c6372ee8a8b2c021d75964fb"
+    },
+    {
+      "original": "src/forecast_thresholds.py",
+      "archive": "new_streamlit/src/forecast_thresholds.py",
+      "sha256": "6c423edcfbbb34bfe3b5483ce59587d534389dfd6576cb97947941fbb3bec904"
+    },
+    {
+      "original": "src/multi_source_forecast.py",
+      "archive": "new_streamlit/src/multi_source_forecast.py",
+      "sha256": "c1910e668f44cf4d87755573ca83eb0b36c8af232683ad7ef6aba41fb90e8b99"
+    },
+    {
+      "original": "src/plotting.py",
+      "archive": "new_streamlit/src/plotting.py",
+      "sha256": "37a8a78863226a55ba4a0ac035434c286a1c1362bc8eda26fcf066780ce189b3"
+    },
+    {
+      "original": "src/profile_tools.py",
+      "archive": "new_streamlit/src/profile_tools.py",
+      "sha256": "199b331401b1cfc1e4fe144f62f33cf35c83f2093d93b3241b2f9207a1c43971"
+    },
+    {
+      "original": "src/runup_forecast.py",
+      "archive": "new_streamlit/src/runup_forecast.py",
+      "sha256": "677d38d4d2068e5172688b108631d0bbf771c934f11542d671c3efe4a25e0c9b"
+    },
+    {
+      "original": "src/sector_map.py",
+      "archive": "new_streamlit/src/sector_map.py",
+      "sha256": "daca1695795cb165eeccbf26fa462c7cfcb16dab9b737185c1e8622bdca525dc"
+    }
+  ]
+}

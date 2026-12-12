@@ -1,6 +1,6 @@
 # MeteOcean + sola marea NOAA: configurazione del portale
 
-La configurazione attiva sostituisce le onde Copernicus con i CSV Wavewatch MeteOcean e combina **marea astronomica NOAA HTP + surge MeteOcean**. Il motore empirico `src/runup_models.py`, le pendenze, le soglie, la climatologia ERA5, i filtri e le citazioni sono mantenuti. Streamlit e le sue pagine non sono modificati. Le prove degli ensemble ECMWF/NOAA restano separate dal bollettino.
+La configurazione attiva sostituisce le onde Copernicus con i CSV Wavewatch MeteOcean e combina **marea astronomica NOAA HTP + surge MeteOcean**. Il motore empirico `src/runup_models.py`, le pendenze, le soglie, la climatologia ERA5, i filtri e le citazioni sono mantenuti. L’app Streamlit originaria è indipendente in `new_streamlit/`. Le prove degli ensemble ECMWF/NOAA restano separate dal bollettino.
 
 ## Contributi e riferimenti
 
