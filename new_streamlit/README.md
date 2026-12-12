@@ -1,6 +1,6 @@
 # App Streamlit nel nuovo percorso
 
-Questa è l’applicazione originaria, spostata in `new_streamlit/` per continuarne lo sviluppo. Sono conservate la pagina iniziale, **Manual Calculator**, **Wave Explorer**, **Runup Forecast**, i modelli, le funzionalità e le citazioni originali.
+Questa è l’applicazione originaria, spostata in `new_streamlit/` per continuarne lo sviluppo. Sono conservate la pagina iniziale, **Manual Calculator** e **Wave Explorer**, con i modelli e le citazioni originali. La pagina **Runup Forecast** è stata tolta dalla versione didattica ed è archiviata in `old_versions/runup_forecast/` insieme ai moduli che usava solo lei (`multi_source_forecast`, `runup_forecast`, `forecast_thresholds`, `copernicus_sealevel`, `sector_map`).
 
 ## Avvio locale
 
@@ -17,9 +17,9 @@ Aprire l’indirizzo indicato da Streamlit, normalmente `http://localhost:8501`.
 ## Contenuto
 
 - `app.py`: pagina iniziale originale.
-- `pages/`: le tre pagine originali, disponibili nella navigazione laterale.
+- `pages/`: Manual Calculator e Wave Explorer, disponibili nella navigazione laterale.
 - `src/`: tutti i moduli dell’app, con una copia autonoma di `runup_models.py`.
-- `requirements.txt`: dipendenze originali dell’app.
+- `requirements.txt`: dipendenze dell’app (senza `cfgrib`, `eccodes`, `folium`, `streamlit-folium`, `requests`, che servivano solo alla previsione).
 - `old_versions/`: versioni storiche e dati di esempio già presenti.
 - `.devcontainer/`: configurazione storica conservata per riferimento; assume che la cartella dell’app sia la radice del workspace.
 - `ISOLAMENTO.json`: percorsi originari e hash dei file trasferiti.
