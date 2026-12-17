@@ -32,7 +32,9 @@ def step(identifier):
 
 STUB = r'''import json,os,sys
 from pathlib import Path
-args=sys.argv[1:];provider=args[args.index('--provider')+1]
+args=sys.argv[1:]
+if '-c' in args:os.execv(sys.executable,[sys.executable,*args])
+provider=args[args.index('--provider')+1]
 out=Path(args[args.index('--output')+1]);log=Path(os.environ['CALL_LOG'])
 history=[json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
 attempt=sum(r['provider']==provider for r in history)+1
@@ -134,7 +136,7 @@ class WorkflowFallbackTests(unittest.TestCase):
         self.assertIn("!cancelled() && steps.primary_forecast.outcome == 'failure'", fallback)
         self.assertIn("env.FORECAST_PROVIDER == 'meteocean'", fallback)
         self.assertNotIn('.conclusion', fallback)
-        self.assertIn('timeout --kill-after=15s 240s', script)
+        self.assertIn('timeout --kill-after=15s 600s', script)
         self.assertIn('timeout --kill-after=15s 600s', fallback_script)
         self.assertLess(WORKFLOW.index('run: test -s _site/data/forecast.json'),
                         WORKFLOW.index('uses: actions/upload-pages-artifact'))

@@ -251,7 +251,7 @@ def demonstration_waves(location, start, hours):
     return waves, {'dataset_id': None, 'description': 'Onde sintetiche per verificare il portale; non sono previsioni.'}
 
 
-def build_bulletin(*, root=ROOT, demo=False, now=None, fetcher=None, sealevel_fetcher=None, provider=None, tide_fetcher=None, progress=None):
+def build_bulletin(*, root=ROOT, demo=False, now=None, fetcher=None, sealevel_fetcher=None, provider=None, tide_fetcher=None, progress=None, component_fallback=False):
     from forecast_service.sealevel import align_sealevel, fetch_sealevel, demonstration_sealevel
     from forecast_service.climate import load_climate, compare_waves
     report = progress or (lambda message: None)
@@ -284,7 +284,32 @@ def build_bulletin(*, root=ROOT, demo=False, now=None, fetcher=None, sealevel_fe
     bulletin['update_schedule'] = locations.get('update_schedule', {'hours_utc':[6], 'minute_utc':40, 'interval_hours':24})
     bulletin['stale_after_hours'] = 30
     prepared = {}
-    if provider == 'meteocean' and not demo:
+    component_prepared = None
+    if component_fallback and (demo or provider != 'meteocean'):
+        raise ValueError('Il fallback per componente richiede MeteOcean come fornitore preferito e dati reali.')
+    if component_fallback:
+        from forecast_service.component_forecast import prepare_components
+        from forecast_service.noaa_tide import fetch_tides
+        component_prepared, component_fallbacks, component_settings = prepare_components(locations,start,root=root,
+            wave_fetcher=fetcher or fetch_copernicus,level_fetcher=sealevel_fetcher or fetch_sealevel,
+            tide_fetcher=tide_fetcher or fetch_tides,report=report)
+        kinds={(p['component_sources']['waves']['provider'],p['component_sources']['water_level']['provider']) for p in component_prepared.values()}
+        bulletin['mode']='meteocean' if kinds=={('meteocean','meteocean_noaa')} else 'copernicus' if kinds=={('copernicus','copernicus')} else 'hybrid'
+        bulletin['component_fallbacks']=component_fallbacks
+        bulletin['component_sources']={slug:p['component_sources'] for slug,p in component_prepared.items()}
+        bulletin['source']={'provider':bulletin['mode'],'name':'Fonti per componente',
+            'attribution':'Onde, livello marino e fonti sostitutive dichiarati separatamente per località.'}
+        if component_fallbacks:
+            bulletin['source']['attribution']+=' Generated using E.U. Copernicus Marine Service Information.'
+        wave_kinds={p['component_sources']['waves']['provider'] for p in component_prepared.values()}
+        if wave_kinds=={'meteocean'}:
+            publication=datetime.strptime(component_settings['publication_time_utc'],'%H:%M')
+            bulletin['wave_model']={'publication_hours_utc':[publication.hour],'publication_minute_utc':publication.minute,
+                                   'schedule_status':component_settings['publication_schedule_status']}
+        elif len(wave_kinds)>1:
+            bulletin['wave_model']={'publication_hours_utc':[],'schedule_status':'per_location'}
+        bulletin['water_level']={'mode':'per_location','description':'Fonte del livello marino dichiarata per ogni località.'}
+    if provider == 'meteocean' and not demo and not component_fallback:
         from forecast_service.meteocean import fetch_meteocean
         from forecast_service.noaa_tide import fetch_tides
         settings = json.loads((root/'config/meteocean.json').read_text())
@@ -310,7 +335,15 @@ def build_bulletin(*, root=ROOT, demo=False, now=None, fetcher=None, sealevel_fe
                         water_level={'mode':'noaa_tide_meteocean_surge', 'description':'Marea NOAA + surge MeteOcean; riferimento medio del modello, raccordo locale provvisorio.'})
     csvs = {}
     for slug, location in locations['locations'].items():
-        if provider == 'meteocean' and not demo:
+        if component_prepared is not None:
+            item=component_prepared[slug]
+            waves=item['rows'];metadata=dict(item['source']);level_meta=item['sea_level_source']
+            native_surge=metadata.pop('surge_native_rows',None)
+            if native_surge:
+                surge_csv=f'{slug}-surge-native.csv'
+                csvs[surge_csv]=public_csv(native_surge)
+                metadata['surge_native_csv']=f'data/{surge_csv}'
+        elif provider == 'meteocean' and not demo:
             native, metadata = prepared[slug]
             metadata=dict(metadata)
             native_surge=metadata.pop('surge_native_rows',None)
@@ -338,7 +371,7 @@ def build_bulletin(*, root=ROOT, demo=False, now=None, fetcher=None, sealevel_fe
             report(f'{slug}: download onde Copernicus.')
             waves, metadata = (fetcher or fetch_copernicus)(location, locations['dataset_id'], start, locations['download_hours'])
             report(f'{slug}: onde Copernicus disponibili ({len(waves)} campioni).')
-        if provider == 'meteocean' and not demo:
+        if component_prepared is not None or (provider == 'meteocean' and not demo):
             pass
         elif locations['water_level']['mode'] == 'copernicus_ssh':
             if demo:
@@ -363,11 +396,17 @@ def build_bulletin(*, root=ROOT, demo=False, now=None, fetcher=None, sealevel_fe
                                          valid_models=valid_models, missing_models=[m for m in MODEL_ORDER if m not in valid_models],
                                          csv=f'data/{slug}.csv')
         reference_code = ('synthetic_reference' if demo else
-            'noaa_htp_plus_meteocean_surge_provisional_msl' if provider=='meteocean' else
+            'noaa_htp_plus_meteocean_surge_provisional_msl' if level_meta.get('mode')=='noaa_tide_meteocean_surge' else
             'mean_sea_level_assumed' if locations['water_level']['mode']!='copernicus_ssh' else
             f"copernicus_mean_{location['sea_level_reference']['year']}_provisional" if location.get('sea_level_reference') else
             'fixed_reference_provisional' if location.get('mean_reference_m') is not None else
             'model_mdt_provisional' if locations['water_level']['mode']=='copernicus_ssh' else 'mean_sea_level_assumed')
+        source_labels={}
+        if component_prepared is not None:
+            components=item['component_sources']
+            bulletin['locations'][slug].update(component_sources=components,component_fallbacks=item['component_fallbacks'])
+            source_labels=dict(wave_provider=components['waves']['provider'],water_level_provider=components['water_level']['provider'],
+                               water_level_mode=level_meta['mode'])
         # Each sector reuses these exact offshore and water-level time series.
         from forecast_service.sectors import resolve_sectors
         sectors = resolve_sectors(location, thresholds)
@@ -383,10 +422,12 @@ def build_bulletin(*, root=ROOT, demo=False, now=None, fetcher=None, sealevel_fe
                 sea_level_source=level_meta, climatology=climate_summary, summer_season=sector_season,
                 valid_from=waves[0]['time'], valid_to=iso(parse_time(waves[-1]['time'])+timedelta(hours=1)),
                 valid_models=sector_models, missing_models=[m for m in MODEL_ORDER if m not in sector_models], csv=f'data/{sector_csv}')
+            if component_prepared is not None:
+                bulletin['locations'][slug]['sectors'][sector_id].update(component_sources=components,component_fallbacks=item['component_fallbacks'])
             csvs[sector_csv] = public_csv(sector_detail, labels=dict(
-                data_mode=bulletin['mode'], vertical_reference=reference_code, sector_id=sector_id))
+                data_mode=bulletin['mode'], vertical_reference=reference_code, sector_id=sector_id, **source_labels))
         csvs[f'{slug}.csv'] = public_csv(detail, labels=dict(
-            data_mode=bulletin['mode'], vertical_reference=reference_code))
+            data_mode=bulletin['mode'], vertical_reference=reference_code, **source_labels))
     if not controlled_time:
         bulletin['generated_at'] = iso(datetime.now(UTC))
     # Fail before writing any published data if serialization finds NaN or Infinity.

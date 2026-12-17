@@ -20,6 +20,7 @@ import zipfile
 from zoneinfo import ZoneInfo
 
 from forecast_service.ensemble import STATISTICS_METHOD
+from forecast_service.component_forecast import source_label
 from forecast_service.reader_summary import bulletin_summary, summary_lines, change_text
 from forecast_service.time_utils import parse_time, iso
 from forecast_service.research_notice import RESEARCH_NOTICE, DISCLAIMER_URL
@@ -48,7 +49,7 @@ def prepare_deliveries(bulletin,data_dir,*,now):
     missing=[key for key in required if bulletin.get(key) is None]
     if missing:
         raise ValueError('Bollettino incompleto: mancano '+', '.join(missing)+'. Rigenerare il bollettino e le infografiche con una nuova esecuzione completa della Action.')
-    if bulletin.get('mode') not in ('meteocean','copernicus'):
+    if bulletin.get('mode') not in ('meteocean','copernicus','hybrid'):
         raise ValueError('Telegram accetta soltanto elaborazioni reali; demo esclusa.')
     generated=parse_time(bulletin['generated_at']);start=parse_time(bulletin['display_from']);end=parse_time(bulletin['display_to'])
     if not -timedelta(minutes=5)<=now-generated<=timedelta(hours=6):
@@ -82,10 +83,13 @@ def prepare_deliveries(bulletin,data_dir,*,now):
             raise ValueError('Formato o dimensioni dell’infografica non validi.')
         def local(value):return parse_time(value).astimezone(ZoneInfo('Europe/Rome')).strftime('%d/%m/%Y %H:%M %Z')
         name=str(unit.get('name',sector))[:160]
+        if bulletin['mode']=='hybrid' and not unit.get('component_sources'):
+            raise ValueError('Fonti per componente mancanti nel bollettino combinato.')
         summary=bulletin_summary(unit,rows)
         source=('Dati: MeteOcean + marea NOAA.' if bulletin['mode']=='meteocean' else
                 'Dati: Copernicus Marine (fonte alternativa a MeteOcean).' if bulletin.get('provider_fallback') else
                 'Dati: Copernicus Marine.')
+        if unit.get('component_sources'):source='Dati: '+source_label(bulletin,unit)+'.'
         caption=(f'🌊 Borghetto Santo Spirito — elaborazione di ricerca giornaliera\n📍 {name}\n\n'
                  +'\n'.join(summary_lines(summary))+ '\nStime dei modelli × pendenze, non probabilità di allagamento.\n\n'
                  +source+'\n'+f'Elaborazione: {local(generated)}\nPeriodo: {local(start)} → {local(end)}\n\n⚠️ {WARNING}')

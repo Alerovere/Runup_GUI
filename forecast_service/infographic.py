@@ -15,6 +15,7 @@ from PIL import Image, ImageDraw, ImageFont, PngImagePlugin
 
 from forecast_service.ensemble import STATISTICS_METHOD
 from forecast_service.beach_profile import profile_snapshot
+from forecast_service.component_forecast import source_label
 from forecast_service.profile_image import draw_profile
 from forecast_service.exposure import is_exposed, wave_is_exposed
 from forecast_service.time_utils import parse_time, iso
@@ -313,7 +314,7 @@ def render_card(bulletin,parent,unit,output,*,slug,unit_id):
             c.text(percent(result['fraction']),x+48,y,24,True,width=w-64)
     c.text('* Giornata parziale · — onde da altre direzioni o dati non valutabili · Le percentuali non sono probabilità.',48,728,14,color=MUTED)
     draw_forecast_charts(c,data,unit)
-    c.text('Dati: '+('dimostrativi' if bulletin['mode']=='demo' else 'MeteOcean – UniGE (onde e surge) · NOAA (marea)' if bulletin['mode']=='meteocean' else 'Copernicus Marine'),48,1203,15,color=MUTED)
+    c.text('Dati: '+source_label(bulletin,unit),48,1203,15,color=MUTED)
     # Official funding artwork, with proportions and wording preserved.
     logo=SITE_ASSETS/'eu-erc-horizon-europe.png'
     if logo.exists():
@@ -326,9 +327,12 @@ def render_card(bulletin,parent,unit,output,*,slug,unit_id):
     if bulletin['mode']=='demo':c.text('DATI DIMOSTRATIVI',330,39,17,True,color='#9c5024')
     elif bulletin['mode']=='copernicus' and bulletin.get('provider_fallback'):
         c.text('Fonte alternativa: Copernicus',330,39,15,True,width=400,color=MUTED)
+    elif bulletin.get('component_fallbacks'):
+        c.text('Fonti selezionate per componente',330,39,15,True,width=400,color=MUTED)
     info=dict(schema_version=4,slug=slug,unit_id=unit_id,generated_at=bulletin['generated_at'],
               period_from=data['period_from'],period_to=data['period_to'],hours=data['hours'],
               data_provider=bulletin['mode'],provider_fallback=bulletin.get('provider_fallback'),
+              component_sources=unit.get('component_sources'),component_fallbacks=unit.get('component_fallbacks'),
               content='wave_beach_profile_forecast',map_statistic=None,
               charts=dict(layout='side_by_side',interpolation='pchip_display_only',wave_fields=['hs_m','tp_s','direction_deg'],
                   direction_interpolation='none',direction_convention='nautical_from_north_clockwise',

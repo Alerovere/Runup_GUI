@@ -47,7 +47,7 @@ Il file demo incluso è solo un esempio generato durante lo sviluppo: rigenerarl
 
 Per una repository pubblica con GitHub Free, Pages e i runner standard pubblici di Actions sono disponibili senza canone. Le repository private dipendono dal piano. Gli avvii programmati possono ritardare o essere saltati; i workflow pubblici possono essere disattivati dopo 60 giorni senza attività. Un dato più vecchio di 30 ore viene segnalato nel portale, e le ore scadute non vengono presentate come future.
 
-MeteOcean viene tentato fino a tre volte. Se fallisce, il workflow prova automaticamente Copernicus Marine, fino a due volte: onde e livello marino Copernicus per tutte le località, senza mescolare fornitori nella stessa elaborazione. Servono i due secrets Copernicus indicati sopra. Se anche il fallback fallisce, il workflow termina con errore e il sito precedente resta online. Ogni tentativo usa una cartella temporanea distinta: file incompleti o surge MeteOcean non confluiscono nel fallback. Si pubblica solo dopo il completamento del bollettino e dei controlli. I risultati reali vengono pubblicati come artifact Pages, senza commit automatici nella repository. Un’interruzione prolungata può lasciare meno di 96 ore disponibili: il sito segnala la copertura parziale.
+MeteOcean è preferito per ogni località e per ciascuna serie; le sole serie mancanti o non valide vengono sostituite con Copernicus. Se l’intera elaborazione fallisce, resta un secondo tentativo di emergenza completamente Copernicus, fino a due volte. Servono i due secrets Copernicus indicati sopra. Se anche il fallback fallisce, il workflow termina con errore e il sito precedente resta online. Ogni tentativo usa una cartella temporanea distinta: file incompleti o surge MeteOcean non confluiscono nel fallback. Si pubblica solo dopo il completamento del bollettino e dei controlli. I risultati reali vengono pubblicati come artifact Pages, senza commit automatici nella repository. Un’interruzione prolungata può lasciare meno di 96 ore disponibili: il sito segnala la copertura parziale.
 
 ## Controlli
 
@@ -180,7 +180,7 @@ Le nuove elaborazioni includono l’avvertenza nelle PNG (anche nei metadati) e 
 
 ## Fallback automatico MeteOcean → Copernicus
 
-Il cron resta alle 06:40 UTC. Il primo step prova MeteOcean tre volte (un minuto tra i tentativi), con un limite di quattro minuti per tentativo. Dopo un fallimento, compreso il timeout del processo, lo step `copernicus_fallback` prova Copernicus due volte, al massimo dieci minuti per tentativo. Il job ha un limite complessivo di 45 minuti. La cancellazione manuale del workflow non attiva il ripristino. La selezione esplicita di Copernicus non tenta MeteOcean; la demo non usa fallback.
+Il cron resta alle 06:40 UTC. Il primo step prova MeteOcean tre volte (un minuto tra i tentativi), con un limite di dieci minuti per tentativo e selezione delle fonti per componente. Dopo un fallimento completo, compreso il timeout del processo, lo step `copernicus_fallback` prova Copernicus due volte, al massimo dieci minuti per tentativo. Il job ha un limite complessivo di 65 minuti. La cancellazione manuale del workflow non attiva il ripristino. La selezione esplicita di Copernicus non tenta MeteOcean; la demo non usa fallback.
 
 Il fallback ricalcola tutte le località e i settori con le stesse formule, pendenze e soglie già configurate. Usa il livello marino Copernicus con il suo riferimento, senza aggiungere marea NOAA o surge MeteOcean. L’alternativa ha quindi caratteristiche e riferimento verticale diversi, dichiarati nei metadati: non è una sostituzione numericamente equivalente.
 
@@ -188,8 +188,22 @@ Il JSON registra `mode=copernicus` e `provider_fallback`; il sito mostra il camb
 
 Non sono richiesti nuovi secrets oltre a `COPERNICUSMARINE_USERNAME` e `COPERNICUSMARINE_PASSWORD`; non inserirne i valori nei file. Per una verifica del comportamento senza scaricare dati né inviare Telegram: `python -B -m unittest discover -s tests/forecast -p 'test_provider_fallback.py' -v`.
 
-Il fallback Copernicus dispone di 600 secondi per tentativo e di 22 minuti complessivi, inclusa l’attesa fra i due tentativi. I messaggi della Action distinguono i timeout (codice 124, oppure 137 se il processo deve essere terminato forzatamente) dagli altri errori. Il comando usa output Python non bufferizzato e mostra località/fase in corso: onde, livello marino, calcoli, mappe e PNG. Il limite complessivo di 45 minuti comprende anche MeteOcean, installazione, verifiche e preparazione degli artifact.
+Il fallback Copernicus dispone di 600 secondi per tentativo e di 22 minuti complessivi, inclusa l’attesa fra i due tentativi. I messaggi della Action distinguono i timeout (codice 124, oppure 137 se il processo deve essere terminato forzatamente) dagli altri errori. Il comando usa output Python non bufferizzato e mostra località/fase in corso: onde, livello marino, calcoli, mappe e PNG. Il limite complessivo di 65 minuti comprende anche MeteOcean, installazione, verifiche e preparazione degli artifact.
 
 L’avviso di ritiro del dataset SSH `202511` al 12 gennaio 2027 non viene trattato come un errore e non viene nascosto. Per Borghetto la versione è collegata al riferimento storico SSH salvato: non si forza una versione nuova senza ricalcolare e verificare quel riferimento.
 
 Il periodo pubblicato è dichiarato per tutti i fornitori, compresa la demo e il fallback: `display_from` coincide con l’ora UTC iniziale dei campioni (minuti e secondi azzerati); `display_to` è esattamente 96 ore dopo. `processing_started_at` conserva l’istante effettivo di avvio e `generated_at` quello di generazione: non sostituiscono il periodo dei dati. Sito, mappe, PNG e Telegram condividono questi estremi. I bollettini Copernicus precedenti privi di tali campi devono essere rigenerati insieme alle PNG avviando una nuova esecuzione completa su `main`, dopo commit e push; ripetere soltanto il vecchio job Telegram non corregge i suoi artifact.
+
+## Sostituzione delle sole serie non disponibili
+
+La Action usa `--provider meteocean --component-fallback`. Per ogni località verifica separatamente le onde e il livello marino per tutte le 96 ore dichiarate. Se le onde MeteOcean sono valide le conserva; solo una serie ondosa assente, incompleta o non valida viene sostituita da Copernicus. Se surge MeteOcean e marea NOAA sono disponibili si mantiene la somma originale, con il filtro di 6 ore del surge e i valori grezzi conservati.
+
+Se il surge è scaduto o manca, oppure la marea NOAA non è utilizzabile, viene richiesto il **livello completo Copernicus**: `zos - riferimento fisso + correzione locale`. Non gli vengono aggiunti marea NOAA o surge MeteOcean. Questi contributi non sono presentati come separati quando il prodotto non li fornisce separatamente. La scelta avviene per l’intera serie di ciascuna località; non vengono cucite ore di modelli diversi. Il riferimento storico SSH e le formule di runup sono conservati.
+
+Il JSON usa `mode=hybrid` per le combinazioni di fornitori e dichiara `component_sources` e `component_fallbacks` per località e settore. Questi metadati alimentano le etichette del sito, delle PNG e di Telegram. Nei CSV dei calcoli, oltre alle colonne precedenti, `wave_provider`, `water_level_provider` e `water_level_mode` identificano le fonti effettive. In questa modalità i calcoli e le esportazioni coprono esattamente il periodo di 96 ore; il CSV del surge nativo mantiene l’intero flusso quando utilizzato.
+
+La fase principale ha ora un limite di 600 secondi per tentativo (tre tentativi, massimo 34 minuti), poiché può già usare Copernicus per una sola componente. Il limite complessivo del job è 65 minuti; il fallback globale di emergenza resta disponibile dopo un fallimento completo. L’orario rimane 06:40 UTC.
+
+Prova offline: `python -B -m unittest discover -s tests/forecast -p 'test_component_forecast.py' -v`. Le nuove opzioni non si applicano alla modalità demo o alla selezione esplicita di Copernicus. Le vecchie API rimangono disponibili senza `--component-fallback`.
+
+Venezia è temporaneamente nascosta nell’interfaccia pubblica (schede, mappa di scelta, pagina locale e parametri). Dati, download e configurazione sono conservati. La selezione è centralizzata in `visibleBulletin` in `app.js`; Borghetto e i suoi settori restano visibili.

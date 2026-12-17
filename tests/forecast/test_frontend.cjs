@@ -713,3 +713,25 @@ test('Il cambio automatico di fonte è visibile e non si applica a demo o Copern
   call("bulletin.mode='meteocean'");assert.equal(call('providerFallbackNotice()'),'');
   call("bulletin={mode:'copernicus'}");assert.equal(call('providerFallbackNotice()'),'');
 });
+
+
+test('Le fonti ibride distinguono onde e livello marino per località',()=>{
+  call("mixedUnit={component_sources:{waves:{provider:'meteocean'},water_level:{provider:'copernicus'}},component_fallbacks:[{component:'water_level'}]};bulletin={mode:'hybrid',locations:{beach:mixedUnit},component_fallbacks:[{component:'water_level'}]}");
+  assert.match(call('heroProviderLabel()'),/Onde MeteOcean.*livello marino Copernicus/);
+  assert.doesNotMatch(call('heroProviderLabel()'),/marea NOAA/);
+  assert.match(call('providerFallbackNotice(mixedUnit)'),/livello marino/);
+  call("otherUnit={component_sources:{waves:{provider:'copernicus'},water_level:{provider:'meteocean_noaa'}},component_fallbacks:[{component:'waves'}]}");
+  assert.match(call('componentSourceDescription(otherUnit)'),/Onde Copernicus.*surge MeteOcean.*marea NOAA/);
+  assert.match(call('providerFallbackNotice(otherUnit)'),/non disponibili: onde\./);
+  call('otherUnit.component_fallbacks=[]');assert.equal(call('providerFallbackNotice(otherUnit)'),'');
+});
+
+
+test('Venezia resta nei dati ma non nelle pagine pubbliche, nei collegamenti o nelle fonti mostrate',()=>{
+  call("allSites={mode:'hybrid',locations:{venezia:{name:'Venezia'},'borghetto-santo-spirito':{name:'Borghetto',sectors:{one:{name:'Primo settore'}}}}};visibleSites=visibleBulletin(allSites)");
+  assert.deepEqual(Array.from(call('Object.keys(visibleSites.locations)')),['borghetto-santo-spirito']);
+  assert.equal(call("Object.hasOwn(visibleSites.locations,'venezia')"),false);
+  assert.equal(call('visibleSites.locations["borghetto-santo-spirito"].sectors.one.name'),'Primo settore');
+  assert.equal(call('allSites.locations.venezia.name'),'Venezia');
+  assert.equal(call('visibleBulletin({schema_version:1}).locations'),undefined);
+});

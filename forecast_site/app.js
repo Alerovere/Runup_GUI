@@ -110,9 +110,32 @@ function noticeWaveSource(location=null) {
   return reference.length===sources.length && reference.length?{kind:'mixed'}:{kind:'unknown'};
 }
 
-function providerFallbackNotice() {
+// Temporarily hide Venezia in the public interface; keep its data/configuration.
+function visibleBulletin(data) {
+  if (!data?.locations) return data;
+  const hidden=new Set(['venezia']);
+  return {...data,locations:Object.fromEntries(Object.entries(data.locations).filter(([slug])=>!hidden.has(slug)))};
+}
+
+function componentSourceDescription(location=null) {
+  const units=location?[location]:Object.values(bulletin.locations||{});
+  const sources=units.map(u=>u.component_sources).filter(Boolean);
+  if(!sources.length)return '';
+  const waves=[...new Set(sources.map(s=>s.waves.provider==='meteocean'?'MeteOcean':'Copernicus'))].join(' / ');
+  const levels=[...new Set(sources.map(s=>s.water_level.provider==='meteocean_noaa'?'surge MeteOcean + marea NOAA':'Copernicus (marea inclusa)'))].join(' / ');
+  return `Onde ${waves}; livello marino ${levels}`;
+}
+function providerFallbackNotice(location=null) {
+  const fallbacks=location?.component_fallbacks||bulletin.component_fallbacks;
+  if(fallbacks?.length){
+    const names=[...new Set(fallbacks.map(f=>f.component==='waves'?'onde':'livello marino'))].join(' e ');
+    return `Copernicus sostituisce le serie non disponibili: ${names}. ${componentSourceDescription(location)}.`;
+  }
   return bulletin.mode==='copernicus' && bulletin.provider_fallback?.from_provider==='meteocean'
     ? 'MeteOcean non disponibile: questa elaborazione usa onde e livello marino Copernicus Marine.' : '';
+}
+function heroProviderLabel(){
+  return componentSourceDescription() || (bulletin.mode==='meteocean'?'MeteOcean + NOAA':bulletin.mode==='demo'?'Dati dimostrativi':'Copernicus Marine');
 }
 
 function setNotice(extra='',location=null,now=Date.now()) {
@@ -125,14 +148,15 @@ function setNotice(extra='',location=null,now=Date.now()) {
   const sourceText=source.kind==='cycle'?`Corsa del modello Copernicus del <strong>${esc(noticeDate(source.time))}</strong>`:source.kind==='mixed'?'Corse del modello Copernicus diverse: consultare la singola località':'Corsa del modello Copernicus non disponibile in questo bollettino';
   let sourceSummary=sourceText;
   let updateText=next?` Prossima uscita prevista: <strong>${esc(noticeDate(next))}</strong> (ora italiana).`:' Orari italiani.';
-  if (bulletin.mode==='meteocean') {
+  if (bulletin.mode==='meteocean' || bulletin.mode==='hybrid') {
     sourceSummary='Onde e storm surge <a href="https://meteocean.science/" target="_blank" rel="noopener">MeteOcean – UniGE</a>; marea astronomica NOAA';
     const nextUpdate=nextSiteAcquisition(now);
     updateText=nextUpdate?` Prossima acquisizione prevista: <strong>${esc(noticeDate(nextUpdate))}</strong> (ora italiana).`:'';
   }
+  if(componentSourceDescription(location))sourceSummary=componentSourceDescription(location);
   const message=demo?`<strong>Modalità dimostrativa.</strong> Elaborazione del ${esc(noticeDate(bulletin.generated_at))}. Onde e livello del mare sintetici.`:`Elaborazione del <strong>${esc(noticeDate(bulletin.generated_at))}</strong>. ${sourceSummary}.${updateText}`;
   const staleAfter=Number.isFinite(bulletin.stale_after_hours)?bulletin.stale_after_hours:18;
-  $('notice').innerHTML = message + (age > staleAfter ? ` <strong>Aggiornamento in ritardo: il bollettino ha più di ${staleAfter} ore.</strong>` : '') + (extra ? ' '+esc(extra) : '') + (providerFallbackNotice()?`<p class="coverage-note">${esc(providerFallbackNotice())}</p>`:'');
+  $('notice').innerHTML = message + (age > staleAfter ? ` <strong>Aggiornamento in ritardo: il bollettino ha più di ${staleAfter} ore.</strong>` : '') + (extra ? ' '+esc(extra) : '') + (providerFallbackNotice(location)?`<p class="coverage-note">${esc(providerFallbackNotice(location))}</p>`:'');
 }
 
 function locationCards() {
@@ -561,7 +585,7 @@ function renderCharts(location,rows) {
   layout.yaxis4={title:{text:'Livello [m]',font:{size:10}},domain:[0,.21],anchor:'x',gridcolor:'#e8ede5',zerolinecolor:'#c7d5c5'};
   layout.annotations=[
     {xref:'paper',yref:'paper',x:0,y:.32,xanchor:'left',yanchor:'bottom',showarrow:false,text:'<b>Marea + Storm surge</b>',font:{size:16,color:'#123f41'}},
-    {xref:'paper',yref:'paper',x:0,y:.235,xanchor:'left',yanchor:'bottom',showarrow:false,align:'left',text:bulletin.mode==='meteocean'?'Marea astronomica NOAA + sovralzo da vento e pressione MeteOcean.':'Oscillazioni della marea ed effetti di vento e pressione.<br>Include anche la circolazione marina del modello.',font:{size:10,color:'#637775'}}
+    {xref:'paper',yref:'paper',x:0,y:.235,xanchor:'left',yanchor:'bottom',showarrow:false,align:'left',text:location.sea_level_source?.mode==='noaa_tide_meteocean_surge'?'Marea astronomica NOAA + sovralzo da vento e pressione MeteOcean.':'Oscillazioni della marea ed effetti di vento e pressione.<br>Include anche la circolazione marina del modello.',font:{size:10,color:'#637775'}}
   ];
   if (separateSea) {
     layout.yaxis.domain=[.81,1];
@@ -671,11 +695,11 @@ async function bootMethod() {
   try {
     const response=await fetch(`data/forecast.json?t=${Math.floor(Date.now()/300000)}`,{cache:'no-cache'});
     if (!response.ok) throw new Error('Metadati non disponibili');
-    bulletin=await response.json();
+    bulletin=visibleBulletin(await response.json());
     if (bulletin.schema_version!==1 || !bulletin.locations) throw new Error('Metadati non riconosciuti');
     $('model-references').innerHTML=bulletin.model_order.map(name=>`<p>${esc(bulletin.citations[name]||name)}</p>`).join('');
     $('method-locations').innerHTML=Object.entries(bulletin.locations).map(([slug,loc])=>`<details class="location-technical" id="parametri-${esc(slug)}"><summary>${esc(loc.name)}</summary><div>${locationParameters(loc)}${Object.entries(loc.sectors||{}).map(([id,sector])=>`<h3>${esc(sector.name)}</h3>${locationParameters(sector)}`).join('')}</div></details>`).join('');
-    if ($('hero-provider')) $('hero-provider').textContent=bulletin.mode==='meteocean'?'MeteOcean + NOAA':bulletin.mode==='demo'?'Dati dimostrativi':'Copernicus Marine';
+    if ($('hero-provider')) $('hero-provider').textContent=heroProviderLabel();
     $('updated').textContent=`Metadati del bollettino: ${local(bulletin.generated_at)} · Italia`;
     const slug=new URL(window.location.href).searchParams.get('localita');
     if (slug && Object.hasOwn(bulletin.locations,slug)) {const back=new URL('./',window.location.href);back.searchParams.set('localita',slug);const sector=new URL(window.location.href).searchParams.get('settore');if(sector)back.searchParams.set('settore',sector);$('method-return').href=back.toString();$('method-return').textContent=`← Torna a ${bulletin.locations[slug].name}`;}
@@ -906,9 +930,9 @@ async function boot() {
   try {
     const response=await fetch(`data/forecast.json?t=${Math.floor(Date.now()/300000)}`,{cache:'no-cache'});
     if (!response.ok) throw new Error('Bollettino non disponibile');
-    bulletin=await response.json();
-    if (bulletin.schema_version!==1 || !bulletin.locations || !['demo','copernicus','meteocean'].includes(bulletin.mode)) throw new Error('Formato del bollettino non riconosciuto');
-    if ($('hero-provider')) $('hero-provider').textContent=bulletin.mode==='meteocean'?'MeteOcean + NOAA':bulletin.mode==='demo'?'Dati dimostrativi':'Copernicus Marine';
+    bulletin=visibleBulletin(await response.json());
+    if (bulletin.schema_version!==1 || !bulletin.locations || !['demo','copernicus','meteocean','hybrid'].includes(bulletin.mode)) throw new Error('Formato del bollettino non riconosciuto');
+    if ($('hero-provider')) $('hero-provider').textContent=heroProviderLabel();
     $('updated').textContent=`Ultima elaborazione: ${local(bulletin.generated_at)} · Italia`;
     document.addEventListener('click',event=>{
       const link=event.target.closest('a[href]');

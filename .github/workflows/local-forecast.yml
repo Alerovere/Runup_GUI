@@ -26,7 +26,7 @@ jobs:
     permissions:
       contents: read
       pages: read
-    timeout-minutes: 45
+    timeout-minutes: 65
     env:
       FORECAST_PROVIDER: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || vars.FORECAST_PROVIDER || 'meteocean' }}
     steps:
@@ -55,18 +55,20 @@ jobs:
         id: primary_forecast
         if: github.event_name != 'workflow_dispatch' || inputs.mode != 'demo'
         continue-on-error: ${{ env.FORECAST_PROVIDER == 'meteocean' }}
-        timeout-minutes: 15
+        timeout-minutes: 34
         env:
           COPERNICUSMARINE_USERNAME: ${{ secrets.COPERNICUSMARINE_USERNAME }}
           COPERNICUSMARINE_PASSWORD: ${{ secrets.COPERNICUSMARINE_PASSWORD }}
         run: |
+          component_args=()
+          if [ "$FORECAST_PROVIDER" = 'meteocean' ]; then component_args+=(--component-fallback); fi
           for attempt in 1 2 3; do
             data_dir="$(mktemp -d "$RUNNER_TEMP/forecast-primary.XXXXXX")"
-            echo "Fornitore $FORECAST_PROVIDER: tentativo $attempt/3 (limite 240 secondi)."
-            if timeout --kill-after=15s 240s python -u -B scripts/update_forecasts.py --provider "$FORECAST_PROVIDER" --output "$data_dir"; then
+            echo "Fornitore $FORECAST_PROVIDER: tentativo $attempt/3 (limite 600 secondi)."
+            if timeout --kill-after=15s 600s python -u -B scripts/update_forecasts.py --provider "$FORECAST_PROVIDER" "${component_args[@]}" --output "$data_dir"; then
               test ! -e _site/data
               mv "$data_dir" _site/data
-              echo "Fonte usata: $FORECAST_PROVIDER" >> "$GITHUB_STEP_SUMMARY"
+              python -B -c 'import json; d=json.load(open("_site/data/forecast.json")); print("Modalità pubblicata:", d["mode"]); print("Fonti per località:", json.dumps(d.get("component_sources", {}), ensure_ascii=False))' >> "$GITHUB_STEP_SUMMARY"
               exit 0
             else
               status=$?

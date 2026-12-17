@@ -20,12 +20,15 @@ def main():
     parser = argparse.ArgumentParser(description='Genera il bollettino del portale locale.')
     parser.add_argument('--demo', action='store_true', help='Usa onde sintetiche, sempre etichettate come dimostrative.')
     parser.add_argument('--provider', choices=['meteocean','copernicus'], help='Fornitore reale; Copernicus rimane riattivabile.')
+    parser.add_argument('--component-fallback', action='store_true', help='Privilegia MeteOcean e sostituisce solo le serie non valide con Copernicus, per località.')
     parser.add_argument('--fallback-from', choices=['meteocean'], help='Registra il passaggio automatico da MeteOcean a Copernicus.')
     parser.add_argument('--output', type=Path, default=ROOT / 'forecast_site/data')
     args = parser.parse_args()
     if args.fallback_from and (args.demo or args.provider != 'copernicus'):
         parser.error('--fallback-from richiede --provider copernicus e dati reali.')
-    bulletin, csvs = build_bulletin(demo=args.demo, provider=args.provider, progress=report_progress)
+    if args.component_fallback and (args.demo or args.provider != 'meteocean'):
+        parser.error('--component-fallback richiede --provider meteocean e dati reali.')
+    bulletin, csvs = build_bulletin(demo=args.demo, provider=args.provider, progress=report_progress, component_fallback=args.component_fallback)
     if args.fallback_from:
         bulletin['provider_fallback'] = dict(from_provider=args.fallback_from, to_provider='copernicus',
             reason_code='primary_acquisition_failed', applied_at=bulletin['generated_at'])
