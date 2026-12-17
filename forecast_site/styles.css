@@ -190,3 +190,6 @@
 @media(max-width:340px){.beach-profile-assets{grid-template-columns:1fr}}
 
 .map-direction-status{font-size:15px;line-height:1.7;background:#edf0ef;border-left:4px solid #788c86;padding:16px 18px;border-radius:6px;margin:18px 0}.beach-profile-panel .beach-direction-note{line-height:1.7}
+
+/* Temporarily hidden interface panels; keep calculations and exports available. */
+[data-interface-hidden="true"]{display:none!important}
